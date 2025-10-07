@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-br">
+<head th:replace="~{layout :: head}"></head>
+<body class="bg-light">
+  <!-- Cabeçalho -->
+  <header th:replace="~{fragments/header :: header}"></header>
+
+  <!-- Conteúdo principal -->
+  <main class="container my-4">
+    <div th:fragment="conteudo">
+    <h2 class="text-center text-primary mb-4">Dashboard do Sistema</h2>
+
+    <div class="text-center mb-4">
+      <a href="/relatorios/clientes/pdf" class="btn btn-danger me-2" target="_blank">
+        <i class="bi bi-filetype-pdf"></i> Relatório Clientes PDF
+      </a>
+      <a href="/relatorios/clientes/excel" class="btn btn-success me-2" target="_blank">
+        <i class="bi bi-file-earmark-excel"></i> Relatório Clientes Excel
+      </a>
+      <a th:if="${ultimoPedido != null}" 
+         th:href="@{/pedidos/pdf/{id}(id=${ultimoPedido.id})}" 
+         class="btn btn-outline-danger" 
+         target="_blank">
+        <i class="bi bi-filetype-pdf"></i> Exportar Último Pedido PDF
+      </a>
+    </div>
+
+    <div class="row text-center mb-4">
+      <div class="col-md-3 mb-3">
+        <div class="card shadow-sm border-0">
+          <div class="card-body">
+            <div class="d-flex align-items-center justify-content-center">
+              <div class="me-3">
+                <i class="bi bi-people-fill text-primary" style="font-size: 2rem;"></i>
+              </div>
+              <div>
+                <h5 class="text-muted mb-1">Total de Clientes</h5>
+                <h2 class="text-primary mb-0" th:text="${totalClientes}">0</h2>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="col-md-3 mb-3">
+        <div class="card shadow-sm border-0">
+          <div class="card-body">
+            <div class="d-flex align-items-center justify-content-center">
+              <div class="me-3">
+                <i class="bi bi-box-seam-fill text-info" style="font-size: 2rem;"></i>
+              </div>
+              <div>
+                <h5 class="text-muted mb-1">Total de Produtos</h5>
+                <h2 class="text-info mb-0" th:text="${totalProdutos}">0</h2>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3 mb-3">
+        <div class="card shadow-sm border-0">
+          <div class="card-body">
+            <div class="d-flex align-items-center justify-content-center">
+              <div class="me-3">
+                <i class="bi bi-boxes text-warning" style="font-size: 2rem;"></i>
+              </div>
+              <div>
+                <h5 class="text-muted mb-1">Total em Estoque</h5>
+                <h2 class="text-warning mb-0" th:text="${#numbers.formatInteger(totalEstoque, 0)}">0</h2>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3 mb-3">
+        <div class="card shadow-sm border-0">
+          <div class="card-body">
+            <div class="d-flex align-items-center justify-content-center">
+              <div class="me-3">
+                <i class="bi bi-cart-check-fill text-success" style="font-size: 2rem;"></i>
+              </div>
+              <div>
+                <h5 class="text-muted mb-1">Total de Pedidos</h5>
+                <h2 class="text-success mb-0" th:text="${totalPedidos}">0</h2>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card de Faturamento -->
+    <div class="row text-center mb-4">
+      <div class="col-md-3 mx-auto">
+        <div class="card shadow-sm text-center p-3">
+          <h5 class="text-muted">Total Faturado</h5>
+          <h2 class="text-success">R$ <span th:text="${#numbers.formatDecimal(totalFaturado, 2, 2)}">0,00</span></h2>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center mb-4">
+      <label>Selecione o Ano:</label>
+      <select id="filtroAno" class="form-select d-inline w-auto ms-2">
+        <option th:value="${anoAtual}" th:text="${anoAtual}"></option>
+        <option th:value="${anoAtual - 1}" th:text="${anoAtual - 1}"></option>
+        <option th:value="${anoAtual - 2}" th:text="${anoAtual - 2}"></option>
+        <option th:value="${anoAtual - 3}" th:text="${anoAtual - 3}"></option>
+      </select>
+    </div>
+
+    <div class="row justify-content-center mb-4">
+      <div class="col-lg-7 col-md-6 mb-3 mb-md-0">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-primary text-white">
+            <h5 class="card-title mb-0">
+              <i class="bi bi-bar-chart-line me-2"></i>Evolução de Cadastros por Mês
+            </h5>
+          </div>
+          <div class="card-body d-flex align-items-center justify-content-center">
+            <canvas id="graficoClientes" style="height: 280px; width: 100%;"></canvas>
+          </div>
+        </div>
+      </div>
+      
+      <div class="col-lg-5 col-md-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-success text-white">
+            <h5 class="card-title mb-0">
+              <i class="bi bi-pie-chart me-2"></i>Distribuição por DDD
+            </h5>
+          </div>
+          <div class="card-body d-flex align-items-center justify-content-center">
+            <canvas id="graficoDDD" style="height: 280px; width: 100%;"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gráficos de Produtos -->
+    <div class="row justify-content-center mt-5">
+      <div class="col-md-6">
+        <div class="card shadow-sm">
+          <div class="card-header bg-primary text-white">
+            <h5 class="card-title mb-0">
+              <i class="bi bi-box-seam me-2"></i>Estoque por Produto
+            </h5>
+          </div>
+          <div class="card-body d-flex align-items-center justify-content-center">
+            <canvas id="graficoEstoque" style="height: 280px; width: 100%;"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="card shadow-sm">
+          <div class="card-header bg-success text-white">
+            <h5 class="card-title mb-0">
+              <i class="bi bi-graph-up-arrow me-2"></i>Mais Vendidos
+            </h5>
+          </div>
+          <div class="card-body d-flex align-items-center justify-content-center">
+            <canvas id="graficoVendidos" style="height: 280px; width: 100%;"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gráficos de Vendas -->
+    <div class="row mt-5">
+      <div class="col-md-6">
+        <div class="card shadow-sm">
+          <div class="card-header bg-primary text-white">
+            <h5 class="card-title mb-0">
+              <i class="bi bi-bar-chart me-2"></i>Vendas por Mês
+            </h5>
+          </div>
+          <div class="card-body d-flex align-items-center justify-content-center">
+            <canvas id="graficoVendasMes" style="height: 280px; width: 100%;"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="card shadow-sm">
+          <div class="card-header bg-success text-white">
+            <h5 class="card-title mb-0">
+              <i class="bi bi-people me-2"></i>Faturamento por Cliente
+            </h5>
+          </div>
+          <div class="card-body d-flex align-items-center justify-content-center">
+            <canvas id="graficoVendasCliente" style="height: 280px; width: 100%;"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+      let graficoClientes = null;
+
+      async function carregarGraficoClientes(ano) {
+        try {
+          const resp = await fetch(`/dashboard/dados-clientes/${ano}`);
+          const data = await resp.json();
+
+          // Destrói o gráfico anterior se existir
+          if (graficoClientes) {
+            graficoClientes.destroy();
+          }
+
+          // Se não há dados, mostra mensagem
+          if (!data.labels || data.labels.length === 0) {
+            const canvas = document.getElementById('graficoClientes');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#666';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Nenhum cadastro encontrado para ${ano}`, canvas.width / 2, canvas.height / 2);
+            return;
+          }
+
+          graficoClientes = new Chart(document.getElementById('graficoClientes'), {
+            type: 'bar',
+            data: {
+              labels: data.labels,
+              datasets: [{
+                label: `Cadastros de ${ano}`,
+                data: data.valores,
+                backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: {
+                duration: 1500,
+                easing: 'easeOutBounce'
+              },
+              plugins: {
+                tooltip: {
+                  callbacks: {
+                    label: function(ctx) {
+                      return ` ${ctx.dataset.label}: ${ctx.formattedValue} clientes`;
+                    }
+                  }
+                },
+                legend: { display: false }
+              },
+              scales: { 
+                y: { 
+                  beginAtZero: true,
+                  ticks: {
+                    stepSize: 1
+                  }
+                }
+              }
+            }
+          });
+        } catch (error) {
+          console.error('Erro ao carregar dados:', error);
+        }
+      }
+
+      let graficoDDD = null;
+
+      async function carregarGraficoDDD() {
+        const resp = await fetch(`/dashboard/dados-ddd`);
+        const data = await resp.json();
+
+        // Destrói o gráfico anterior se existir
+        if (graficoDDD) {
+          graficoDDD.destroy();
+        }
+
+        graficoDDD = new Chart(document.getElementById('graficoDDD'), {
+          type: 'pie',
+          data: {
+            labels: data.labels.map(v => `DDD ${v}`),
+            datasets: [{
+              label: 'Distribuição por DDD',
+              data: data.valores,
+              backgroundColor: ['#36A2EB', '#4BC0C0', '#FFCE56', '#FF6384', '#9966FF']
+            }]
+          },
+          options: { 
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+              duration: 1500,
+              easing: 'easeOutBounce'
+            },
+              plugins: {
+                tooltip: {
+                  callbacks: {
+                    label: function(ctx) {
+                      return ` ${ctx.label}: ${ctx.formattedValue} clientes`;
+                    }
+                  }
+                },
+                legend: { 
+                  display: true, 
+                  position: 'bottom',
+                  labels: {
+                    padding: 15,
+                    usePointStyle: true
+                  }
+                }
+              }
+          }
+        });
+      }
+
+      let graficoEstoque = null;
+
+      async function carregarGraficoEstoque() {
+        try {
+          const resp = await fetch(`/dashboard/dados-produtos/estoque`);
+          const data = await resp.json();
+
+          // Destrói o gráfico anterior se existir
+          if (graficoEstoque) {
+            graficoEstoque.destroy();
+          }
+
+          graficoEstoque = new Chart(document.getElementById('graficoEstoque'), {
+            type: 'bar',
+            data: {
+              labels: data.labels,
+              datasets: [{
+                label: 'Estoque Atual',
+                data: data.valores,
+                backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { 
+                duration: 1500, 
+                easing: 'easeOutElastic' 
+              },
+              plugins: {
+                legend: { display: false },
+                title: { display: true, text: 'Estoque de Produtos' }
+              },
+              scales: {
+                y: { beginAtZero: true }
+              }
+            }
+          });
+        } catch (error) {
+          console.error('Erro ao carregar dados de estoque:', error);
+        }
+      }
+
+      let graficoVendidos = null;
+
+      async function carregarGraficoVendidos() {
+        try {
+          const resp = await fetch(`/dashboard/dados-produtos/vendidos`);
+          const data = await resp.json();
+
+          // Destrói o gráfico anterior se existir
+          if (graficoVendidos) {
+            graficoVendidos.destroy();
+          }
+
+          graficoVendidos = new Chart(document.getElementById('graficoVendidos'), {
+            type: 'pie',
+            data: {
+              labels: data.labels,
+              datasets: [{
+                label: 'Mais Vendidos',
+                data: data.valores,
+                backgroundColor: [
+                  '#36A2EB', '#4BC0C0', '#FFCE56', '#FF6384', '#9966FF'
+                ]
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { 
+                duration: 1500, 
+                easing: 'easeOutBounce' 
+              },
+              plugins: {
+                title: { display: true, text: 'Produtos Mais Vendidos' },
+                legend: { position: 'bottom' }
+              }
+            }
+          });
+        } catch (error) {
+          console.error('Erro ao carregar dados de vendidos:', error);
+        }
+      }
+
+      let graficoVendasMes = null;
+
+      async function carregarGraficoVendasMes() {
+        try {
+          const resp = await fetch(`/dashboard/dados-vendas/mensal`);
+          const data = await resp.json();
+
+          // Destrói o gráfico anterior se existir
+          if (graficoVendasMes) {
+            graficoVendasMes.destroy();
+          }
+
+          graficoVendasMes = new Chart(document.getElementById('graficoVendasMes'), {
+            type: 'line',
+            data: {
+              labels: data.labels,
+              datasets: [{
+                label: 'Faturamento Mensal (R$)',
+                data: data.valores,
+                fill: false,
+                borderColor: '#007bff',
+                backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                tension: 0.3,
+                borderWidth: 3
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: {
+                duration: 1500,
+                easing: 'easeOutBounce'
+              },
+              plugins: {
+                title: { display: true, text: 'Evolução de Vendas Mensais' },
+                legend: { position: 'bottom' }
+              },
+              scales: {
+                y: { 
+                  beginAtZero: true,
+                  ticks: {
+                    callback: function(value) {
+                      return 'R$ ' + value.toLocaleString('pt-BR');
+                    }
+                  }
+                }
+              }
+            }
+          });
+        } catch (error) {
+          console.error('Erro ao carregar dados de vendas mensais:', error);
+        }
+      }
+
+      let graficoVendasCliente = null;
+
+      async function carregarGraficoVendasCliente() {
+        try {
+          const resp = await fetch(`/dashboard/dados-vendas/cliente`);
+          const data = await resp.json();
+
+          // Destrói o gráfico anterior se existir
+          if (graficoVendasCliente) {
+            graficoVendasCliente.destroy();
+          }
+
+          graficoVendasCliente = new Chart(document.getElementById('graficoVendasCliente'), {
+            type: 'bar',
+            data: {
+              labels: data.labels,
+              datasets: [{
+                label: 'Total por Cliente (R$)',
+                data: data.valores,
+                backgroundColor: [
+                  '#007bff', '#28a745', '#ffc107', '#dc3545', '#17a2b8'
+                ],
+                borderColor: [
+                  '#0056b3', '#1e7e34', '#e0a800', '#bd2130', '#138496'
+                ],
+                borderWidth: 1
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: {
+                duration: 1500,
+                easing: 'easeOutBounce'
+              },
+              plugins: {
+                title: { display: true, text: 'Faturamento por Cliente' },
+                legend: { display: false }
+              },
+              scales: {
+                y: { 
+                  beginAtZero: true,
+                  ticks: {
+                    callback: function(value) {
+                      return 'R$ ' + value.toLocaleString('pt-BR');
+                    }
+                  }
+                }
+              }
+            }
+          });
+        } catch (error) {
+          console.error('Erro ao carregar dados de vendas por cliente:', error);
+        }
+      }
+
+      async function atualizarGraficos(ano) {
+        await carregarGraficoClientes(ano);
+        await carregarGraficoDDD();
+        await carregarGraficoEstoque();
+        await carregarGraficoVendidos();
+        await carregarGraficoVendasMes();
+        await carregarGraficoVendasCliente();
+      }
+
+      document.getElementById('filtroAno').addEventListener('change', e => {
+        carregarGraficoClientes(e.target.value);
+      });
+
+      const anoAtual = document.getElementById('filtroAno').value;
+      carregarGraficoClientes(anoAtual);
+      carregarGraficoDDD();
+      carregarGraficoEstoque();
+      carregarGraficoVendidos();
+      carregarGraficoVendasMes();
+      carregarGraficoVendasCliente();
+
+      // Atualização automática a cada 30 segundos
+      setInterval(() => {
+        const ano = document.getElementById('filtroAno').value;
+        atualizarGraficos(ano);
+      }, 30000);
+    </script>
+    </div>
+  </main>
+
+  <!-- Rodapé -->
+  <footer th:replace="~{fragments/footer :: footer}"></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
